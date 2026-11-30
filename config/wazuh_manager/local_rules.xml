@@ -88,4 +88,12 @@
     </mitre>
   </rule>
 
+  <!-- 100108: Suppress benign Telegram Desktop 0x40 (PROCESS_DUP_HANDLE) access to explorer.exe -->
+  <rule id="100108" level="0">
+    <if_sid>92910</if_sid>
+    <field name="win.eventdata.sourceImage" type="pcre2">(?i)\\AppData\\Roaming\\Telegram Desktop\\Telegram\.exe$</field>
+    <field name="win.eventdata.grantedAccess" type="pcre2">^0x40$</field>
+    <description>Sysmon: Suppressed benign Telegram Desktop Explorer handle check (0x40)</description>
+  </rule>
+
 </group>
