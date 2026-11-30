@@ -1,0 +1,67 @@
+name: Validate Lab Configs & Triage CLI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML for YAML validation
+        run: pip install pyyaml
+
+      - name: Validate XML, JSON, YAML, Bash, and Python
+        run: |
+          python - <<'EOF'
+          import json
+          import pathlib
+          import xml.etree.ElementTree as ET
+          import yaml
+
+          for xml_path in ["config/wazuh_manager/local_rules.xml", "config/wazuh_agent/sysmon_ossec_snippet.xml"]:
+              ET.fromstring(f"<root>{pathlib.Path(xml_path).read_text(encoding='utf-8')}</root>")
+              print(f"OK XML: {xml_path}")
+
+          for json_path in ["config/indexer/ism_3day_retention.json"]:
+              json.loads(pathlib.Path(json_path).read_text(encoding="utf-8"))
+              print(f"OK JSON: {json_path}")
+
+          for yml_path in [
+              "docker-compose.yml",
+              "generate-indexer-certs.yml",
+              "config/wazuh_indexer/certs.yml",
+              "config/wazuh_indexer/wazuh.indexer.yml",
+              "config/wazuh_indexer/internal_users.yml.example",
+              "config/wazuh_dashboard/opensearch_dashboards.yml",
+          ]:
+              yaml.safe_load(pathlib.Path(yml_path).read_text(encoding="utf-8"))
+              print(f"OK YAML: {yml_path}")
+          EOF
+          bash -n scripts/02_apply_ism_policy.sh
+          python -m py_compile analytics/sysmon_triage.py
+
+      - name: Smoke test sysmon_triage.py (--mode local)
+        run: |
+          cat <<'EOF' > /tmp/sample_sysmon.json
+          [
+            {
+              "Image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+              "CommandLine": "powershell.exe -EncodedCommand VwByAGkAdABlAC0ATwB1AHQAcAB1AHQA",
+              "DestinationIp": "127.0.0.1",
+              "DestinationPort": "4444"
+            }
+          ]
+          EOF
+          python analytics/sysmon_triage.py --mode local --input /tmp/sample_sysmon.json --output /tmp/report.md
+          grep -q "T1059.001" /tmp/report.md
+          grep -q "T1571" /tmp/report.md
