@@ -118,11 +118,13 @@ def fetch_api_events(
 
 
 def analyze_events(events: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compute top processes, destination IPs, LOLBins, and MITRE ATT&CK hits."""
+    """Compute top processes, lineage, destination IPs, LOLBins, MITRE hits, and kill chains."""
     proc_counter: Counter[str] = Counter()
+    lineage_counter: Counter[str] = Counter()
     ip_counter: Counter[str] = Counter()
     lolbin_hits: Counter[str] = Counter()
     mitre_hits: Counter[str] = Counter()
+    kill_chain_hits: Counter[str] = Counter()
     alerts_sample: list[dict[str, str]] = []
 
     for ev in events:
@@ -138,6 +140,12 @@ def analyze_events(events: list[dict[str, Any]]) -> dict[str, Any]:
             eventdata.get("image")
             or ev.get("Image")
             or msg_kv.get("Image")
+            or ""
+        )
+        parent_image = (
+            eventdata.get("parentImage")
+            or ev.get("ParentImage")
+            or msg_kv.get("ParentImage")
             or ""
         )
         cmd = (
@@ -160,14 +168,22 @@ def analyze_events(events: list[dict[str, Any]]) -> dict[str, Any]:
         )
 
         proc_name = extract_basename(str(image))
+        parent_name = extract_basename(str(parent_image))
         if proc_name:
             proc_counter[proc_name] += 1
             if proc_name.lower() in LOLBINS:
                 lolbin_hits[proc_name] += 1
+            if parent_name:
+                lineage_counter[f"{parent_name} -> {proc_name}"] += 1
 
         if dest_ip:
             ip_label = f"{dest_ip}:{dest_port}" if dest_port else str(dest_ip)
             ip_counter[ip_label] += 1
+
+        rule_groups = set(rule.get("groups", []) or []) if isinstance(rule, dict) else set()
+        rule_id = str(rule.get("id", "N/A"))
+        if "kill_chain" in rule_groups or "correlation" in rule_groups or rule_id in {"100110", "100111"}:
+            kill_chain_hits[f"Rule {rule_id} — {rule.get('description', 'Correlated Kill-Chain Alert')}"] += 1
 
         # Collect MITRE IDs from Wazuh rule metadata
         mitre_block = rule.get("mitre", {}) if isinstance(rule, dict) else {}
@@ -181,7 +197,7 @@ def analyze_events(events: list[dict[str, Any]]) -> dict[str, Any]:
                 alerts_sample.append(
                     {
                         "mitre": str(mid),
-                        "rule_id": str(rule.get("id", "N/A")),
+                        "rule_id": rule_id,
                         "detail": str(rule.get("description", cmd or proc_name)),
                     }
                 )
@@ -200,9 +216,11 @@ def analyze_events(events: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "total_events": len(events),
         "top_processes": proc_counter.most_common(5),
+        "top_lineage": lineage_counter.most_common(5),
         "top_dest_ips": ip_counter.most_common(5),
         "lolbins": lolbin_hits.most_common(10),
         "mitre_hits": mitre_hits.most_common(10),
+        "kill_chains": kill_chain_hits.most_common(10),
         "alerts_sample": alerts_sample,
     }
 
@@ -255,6 +273,32 @@ def render_markdown(summary: dict[str, Any], source_label: str) -> str:
 
     lines += [
         "",
+        "## Correlated Kill-Chain Incidents",
+        "",
+        "| Correlated Incident | Hits |",
+        "| :--- | ---: |",
+    ]
+    if summary.get("kill_chains"):
+        for incident, cnt in summary["kill_chains"]:
+            lines.append(f"| {incident} | {cnt} |")
+    else:
+        lines.append("| *(no multi-stage kill chains detected)* | 0 |")
+
+    lines += [
+        "",
+        "## Top 5 Parent -> Child Process Chains",
+        "",
+        "| Lineage (`Parent -> Child`) | Event Count |",
+        "| :--- | ---: |",
+    ]
+    if summary.get("top_lineage"):
+        for chain, cnt in summary["top_lineage"]:
+            lines.append(f"| `{chain}` | {cnt} |")
+    else:
+        lines.append("| *(none recorded)* | 0 |")
+
+    lines += [
+        "",
         "## Matched MITRE ATT&CK Alerts",
         "",
         "| Technique & Signal | Hits |",
@@ -278,9 +322,15 @@ def print_terminal_summary(summary: dict[str, Any], report_path: Path) -> None:
     print("\nTop 5 Processes:")
     for proc, cnt in summary["top_processes"] or [("(none)", 0)]:
         print(f"  - {proc}: {cnt}")
+    print("\nTop 5 Parent -> Child Chains:")
+    for chain, cnt in summary.get("top_lineage") or [("(none)", 0)]:
+        print(f"  - {chain}: {cnt}")
     print("\nTop 5 Destination IPs:")
     for ip, cnt in summary["top_dest_ips"] or [("(none)", 0)]:
         print(f"  - {ip}: {cnt}")
+    print("\nCorrelated Kill-Chain Incidents:")
+    for incident, cnt in summary.get("kill_chains") or [("(none)", 0)]:
+        print(f"  - {incident}: {cnt}")
     print("\nMatched MITRE ATT&CK Alerts:")
     for hit, cnt in summary["mitre_hits"] or [("(none)", 0)]:
         print(f"  - {hit}: {cnt}")

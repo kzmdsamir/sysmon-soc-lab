@@ -7,7 +7,7 @@
 <group name="sysmon,local,">
 
   <!-- 100100: Suspicious PowerShell Encoded Command (Sysmon Event ID 1) -->
-  <rule id="100100" level="12">
+  <rule id="100100" level="13">
     <if_group>sysmon_event1</if_group>
     <field name="win.eventdata.image" type="pcre2">(?i)(powershell|pwsh)\.exe$</field>
     <field name="win.eventdata.commandLine" type="pcre2">(?i)(\s|^)-(e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{12,}</field>
@@ -15,6 +15,7 @@
     <mitre>
       <id>T1059.001</id>
     </mitre>
+    <group>sysmon_execution_chain,</group>
   </rule>
 
   <!-- 100101: LOLBin Execution (Sysmon Event ID 1) -->
@@ -25,6 +26,7 @@
     <mitre>
       <id>T1218</id>
     </mitre>
+    <group>sysmon_execution_chain,</group>
   </rule>
 
   <!-- 100102: Reconnaissance Command Execution (Sysmon Event ID 1) -->
@@ -36,6 +38,7 @@
       <id>T1033</id>
       <id>T1087</id>
     </mitre>
+    <group>sysmon_recon_chain,</group>
   </rule>
 
   <!-- 100103: Suspicious Outbound Network Connection on Non-Standard Ports (Sysmon Event ID 3) -->
@@ -46,6 +49,7 @@
     <mitre>
       <id>T1571</id>
     </mitre>
+    <group>sysmon_c2_chain,</group>
   </rule>
 
   <!-- 100104: Potential LSASS Memory Access / Credential Dumping (Sysmon Event ID 10) -->
@@ -86,6 +90,7 @@
     <mitre>
       <id>T1071.004</id>
     </mitre>
+    <group>sysmon_c2_chain,</group>
   </rule>
 
   <!-- 100108: Suppress benign Telegram Desktop 0x40 (PROCESS_DUP_HANDLE) access to explorer.exe -->
@@ -94,6 +99,32 @@
     <field name="win.eventdata.sourceImage" type="pcre2">(?i)\\AppData\\Roaming\\Telegram Desktop\\Telegram\.exe$</field>
     <field name="win.eventdata.grantedAccess" type="pcre2">^0x40$</field>
     <description>Sysmon: Suppressed benign Telegram Desktop Explorer handle check (0x40)</description>
+  </rule>
+
+  <!-- 100110: Multi-Stage Kill-Chain — Recon followed by Encoded PowerShell or LOLBin Execution -->
+  <rule id="100110" level="14" timeframe="120">
+    <if_group>sysmon_execution_chain</if_group>
+    <if_matched_sid>100102</if_matched_sid>
+    <same_location />
+    <description>Sysmon Kill-Chain: Reconnaissance followed by suspicious execution ($(win.eventdata.image))</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1218</id>
+    </mitre>
+    <group>kill_chain,correlation,sysmon_execution_chain,</group>
+  </rule>
+
+  <!-- 100111: Multi-Stage Kill-Chain — Execution followed by Non-Standard Port or High-Risk DNS -->
+  <rule id="100111" level="15" timeframe="180">
+    <if_group>sysmon_c2_chain</if_group>
+    <if_matched_group>sysmon_execution_chain</if_matched_group>
+    <same_location />
+    <description>Sysmon Kill-Chain: Suspicious execution followed by C2/beacon activity ($(win.eventdata.image))</description>
+    <mitre>
+      <id>T1571</id>
+      <id>T1071.004</id>
+    </mitre>
+    <group>kill_chain,correlation,</group>
   </rule>
 
 </group>
