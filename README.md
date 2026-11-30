@@ -71,11 +71,13 @@ sysmon-soc-lab/
 
 ## Quickstart (4-Step Launch & Verification)
 
-### Step 1: Prepare `.env` and Host Sysmon Cap (Admin PowerShell)
+### Step 1: Prepare `.env`, User Hashes, and Host Sysmon Cap (Admin PowerShell)
 ```powershell
 cd F:\sysmon-soc-lab
 Copy-Item .env.example .env
-# Edit .env with strong passwords, then verify Sysmon and apply the 20 MB log cap:
+Copy-Item config\wazuh_indexer\internal_users.yml.example config\wazuh_indexer\internal_users.yml
+# Edit .env with strong passwords (and update bcrypt hashes in internal_users.yml using hash.sh),
+# then verify Sysmon and apply the 20 MB log cap:
 .\scripts\01_setup_host.ps1
 ```
 
@@ -85,6 +87,13 @@ sudo sysctl -w vm.max_map_count=262144
 cd /mnt/f/sysmon-soc-lab
 docker compose -f generate-indexer-certs.yml run --rm generator
 docker compose up -d
+# Initialize OpenSearch Security once wazuh-indexer is up:
+docker exec -e OPENSEARCH_JAVA_HOME=/usr/share/wazuh-indexer/jdk wazuh-indexer \
+  bash /usr/share/wazuh-indexer/plugins/opensearch-security/tools/securityadmin.sh \
+  -cd /usr/share/wazuh-indexer/config/opensearch-security/ -nhnv \
+  -cacert /usr/share/wazuh-indexer/config/certs/root-ca.pem \
+  -cert /usr/share/wazuh-indexer/config/certs/admin.pem \
+  -key /usr/share/wazuh-indexer/config/certs/admin-key.pem -p 9200 -icl --accept-red-cluster
 ```
 Wait ~60–90 seconds, then open `https://localhost` in your browser and verify the Wazuh Dashboard loads.
 
