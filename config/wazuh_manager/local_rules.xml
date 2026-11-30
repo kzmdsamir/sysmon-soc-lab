@@ -1,0 +1,91 @@
+<!--
+  Custom Sysmon Detection Rules for Wazuh Manager
+  Covers Sysmon Event IDs: 1, 3, 7, 10, 11, 22
+  Rule IDs: 100100 - 100107 (MITRE ATT&CK Mapped)
+  Mount target: /var/ossec/etc/rules/local_rules.xml
+-->
+<group name="sysmon,local,mitre,">
+
+  <!-- 100100: Suspicious PowerShell Encoded Command (Sysmon Event ID 1) -->
+  <rule id="100100" level="12">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)(powershell|pwsh)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)(\s|^)-(e|ec|enc|encodedcommand)\s+[A-Za-z0-9+/=]{12,}</field>
+    <description>Sysmon: Suspicious PowerShell encoded command executed ($(win.eventdata.commandLine))</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+  </rule>
+
+  <!-- 100101: LOLBin Execution (Sysmon Event ID 1) -->
+  <rule id="100101" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(certutil|mshta|rundll32|bitsadmin)\.exe$</field>
+    <description>Sysmon: Living-off-the-Land binary (LOLBin) executed: $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1218</id>
+    </mitre>
+  </rule>
+
+  <!-- 100102: Reconnaissance Command Execution (Sysmon Event ID 1) -->
+  <rule id="100102" level="7">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|net|net1|nltest|ipconfig)\.exe$</field>
+    <description>Sysmon: Host/Account reconnaissance command executed: $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1033</id>
+      <id>T1087</id>
+    </mitre>
+  </rule>
+
+  <!-- 100103: Suspicious Outbound Network Connection on Non-Standard Ports (Sysmon Event ID 3) -->
+  <rule id="100103" level="11">
+    <if_group>sysmon_event3</if_group>
+    <field name="win.eventdata.destinationPort" type="pcre2">^(4444|31337|5555)$</field>
+    <description>Sysmon: Outbound connection to suspicious non-standard port $(win.eventdata.destinationPort) ($(win.eventdata.destinationIp)) by $(win.eventdata.image)</description>
+    <mitre>
+      <id>T1571</id>
+    </mitre>
+  </rule>
+
+  <!-- 100104: Potential LSASS Memory Access / Credential Dumping (Sysmon Event ID 10) -->
+  <rule id="100104" level="14">
+    <if_group>sysmon_event_10</if_group>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\lsass\.exe$</field>
+    <description>Sysmon: Suspicious process ($(win.eventdata.sourceImage)) accessed LSASS memory</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- 100105: Suspicious Script Dropped in Temp or Downloads (Sysmon Event ID 11) -->
+  <rule id="100105" level="10">
+    <if_group>sysmon_event_11</if_group>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)(\\Temp\\|\\Downloads\\).*\.(ps1|bat|vbs|hta)$</field>
+    <description>Sysmon: Script file dropped in Temp or Downloads folder: $(win.eventdata.targetFilename)</description>
+    <mitre>
+      <id>T1059</id>
+    </mitre>
+  </rule>
+
+  <!-- 100106: Unsigned or User-Writable DLL Image Load (Sysmon Event ID 7) -->
+  <rule id="100106" level="9">
+    <if_group>sysmon_event7</if_group>
+    <field name="win.eventdata.imageLoaded" type="pcre2">(?i)(\\Temp\\|\\Downloads\\|\\Users\\Public\\).*\.dll$</field>
+    <description>Sysmon: DLL loaded from user-writable directory: $(win.eventdata.imageLoaded)</description>
+    <mitre>
+      <id>T1574.002</id>
+    </mitre>
+  </rule>
+
+  <!-- 100107: Suspicious DNS Query for High-Risk / Dynamic DNS TLD (Sysmon Event ID 22) -->
+  <rule id="100107" level="8">
+    <if_group>sysmon_event_22</if_group>
+    <field name="win.eventdata.queryName" type="pcre2">(?i)\.(top|xyz|tk|ml|ga|cf|onion)$</field>
+    <description>Sysmon: Process ($(win.eventdata.image)) queried high-risk domain: $(win.eventdata.queryName)</description>
+    <mitre>
+      <id>T1071.004</id>
+    </mitre>
+  </rule>
+
+</group>

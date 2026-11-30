@@ -1,0 +1,11 @@
+<!--
+  Paste this <localfile> block inside <ossec_config> in:
+    C:\Program Files (x86)\ossec-agent\ossec.conf
+  Then restart the Wazuh Agent service as Administrator:
+    NET STOP Wazuh
+    NET START Wazuh
+-->
+<localfile>
+  <location>Microsoft-Windows-Sysmon/Operational</location>
+  <log_format>eventchannel</log_format>
+</localfile>

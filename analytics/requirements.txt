@@ -1,0 +1,2 @@
+# Minimal dependencies — --mode local works with Python standard library alone.
+requests>=2.31.0

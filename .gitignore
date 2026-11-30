@@ -1,0 +1,22 @@
+# Local environment & credentials
+.env
+config/wazuh_indexer/internal_users.yml
+
+# Generated TLS certificates & private keys
+config/wazuh_indexer_ssl_certs/
+
+# Runtime triage outputs & exports
+report.md
+report_local.md
+sysmon_export.json
+
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.log
