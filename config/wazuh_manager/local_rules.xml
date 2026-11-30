@@ -4,7 +4,7 @@
   Rule IDs: 100100 - 100107 (MITRE ATT&CK Mapped)
   Mount target: /var/ossec/etc/rules/local_rules.xml
 -->
-<group name="sysmon,local,mitre,">
+<group name="sysmon,local,">
 
   <!-- 100100: Suspicious PowerShell Encoded Command (Sysmon Event ID 1) -->
   <rule id="100100" level="12">
